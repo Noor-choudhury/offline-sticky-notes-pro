@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sticky Notes</title>
+  <style>
+    /* ============================================
+       RESET & BASE STYLES
+       ============================================ */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #1a1a2e;
+      background-image:
+        radial-gradient(circle at 20% 50%, rgba(33, 33, 78, 0.6) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(16, 42, 67, 0.6) 0%, transparent 50%),
+        radial-gradient(circle at 50% 80%, rgba(30, 30, 60, 0.4) 0%, transparent 50%);
+      min-height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ============================================
+       HEADER
+       ============================================ */
+    .header {
+      text-align: center;
+      padding: 28px 20px 16px;
+      position: relative;
+      z-index: 100;
+    }
+
+    .header h1 {
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 1px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header h1 .icon {
+      font-size: 2rem;
+    }
+
+    .header p {
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 0.9rem;
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ============================================
+       ADD BUTTON
+       ============================================ */
+    .add-btn {
+      position: fixed;
+      bottom: 36px;
+      right: 36px;
+      z-index: 1000;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      font-size: 2rem;
+      cursor: pointer;
+      box-shadow:
+        0 6px 20px rgba(102, 126, 234, 0.5),
+        0 2px 8px rgba(0, 0, 0, 0.3);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    .add-btn:hover {
+      transform: scale(1.12) rotate(90deg);
+      box-shadow:
+        0 8px 30px rgba(102, 126, 234, 0.6),
+        0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .add-btn:active {
+      transform: scale(1.0) rotate(90deg);
+    }
+
+    /* Tooltip */
+    .add-btn::after {
+      content: 'Add Note';
+      position: absolute;
+      right: 76px;
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .add-btn:hover::after {
+      opacity: 1;
+    }
+
+    /* ============================================
+       CLEAR ALL BUTTON
+       ============================================ */
+    .clear-btn {
+      position: fixed;
+      bottom: 44px;
+      right: 116px;
+      z-index: 1000;
+      padding: 10px 20px;
+      border-radius: 30px;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px);
+      color: rgba(255, 255, 255, 0.6);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      letter-spacing: 0.5px;
+    }
+
+    .clear-btn:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #f87171;
+    }
+
+    /* ============================================
+       NOTE COUNT BADGE
+       ============================================ */
+    .note-count {
+      position: fixed;
+      top: 24px;
+      right: 32px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(255, 255, 255, 0.6);
+      padding: 8px 18px;
+      border-radius: 30px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+
+    /* ============================================
+       BOARD (note container)
+       ============================================ */
+    .board {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 110px);
+    }
+
+    /* ============================================
+       STICKY NOTE
+       ============================================ */
+    .sticky-note {
+      position: absolute;
+      width: 260px;
+      min-height: 220px;
+      border-radius: 4px 4px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.25),
+        0 2px 8px rgba(0, 0, 0, 0.15),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition:
+        box-shadow 0.3s ease,
+        transform 0.15s ease;
+      cursor: grab;
+      z-index: 1;
+    }
+
+    .sticky-note::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 6px;
+      background: rgba(0, 0, 0, 0.08);
+      border-radius: 4px 4px 0 0;
+    }
+
+    .sticky-note:hover {
+      box-shadow:
+        0 14px 44px rgba(0, 0, 0, 0.35),
+        0 4px 12px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    }
+
+    .sticky-note.dragging {
+      cursor: grabbing;
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.4),
+        0 8px 20px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      z-index: 9999 !important;
+      transform: rotate(-2deg) scale(1.04);
+      opacity: 0.92;
+    }
+
+    /* Note Header (drag handle + buttons) */
+    .note-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px 4px;
+      cursor: grab;
+    }
+
+    .note-header .drag-hint {
+      font-size: 0.7rem;
+      color: rgba(0, 0, 0, 0.25);
+      letter-spacing: 3px;
+      user-select: none;
+    }
+
+    .note-actions {
+      display: flex;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .sticky-note:hover .note-actions {
+      opacity: 1;
+    }
+
+    .note-actions button {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+      background: rgba(0, 0, 0, 0.08);
+      color: rgba(0, 0, 0, 0.45);
+    }
+
+    .note-actions button:hover {
+      background: rgba(0, 0, 0, 0.15);
+      color: rgba(0, 0, 0, 0.7);
+      transform: scale(1.15);
+    }
+
+    .note-actions .delete-btn:hover {
+      background: rgba(220, 38, 38, 0.2);
+      color: #dc2626;
+    }
+
+    /* Note Textarea */
+    .sticky-note textarea {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      resize: none;
+      padding: 8px 16px 16px;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 0.95rem;
+      line-height: 1.6;
+      color: rgba(0, 0, 0, 0.75);
+      cursor: text;
+      min-height: 160px;
+    }
+
+    .sticky-note textarea::placeholder {
+      color: rgba(0, 0, 0, 0.25);
+      font-style: italic;
+    }
+
+    /* Note Footer (timestamp) */
+    .note-footer {
+      padding: 6px 16px 12px;
+      font-size: 0.68rem;
+      color: rgba(0, 0, 0, 0.22);
+      text-align: right;
+      user-select: none;
+    }
+
+    /* ============================================
+       ENTRY ANIMATION
+       ============================================ */
+    @keyframes notePopIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.5) rotate(-8deg);
+      }
+      60% {
+        transform: scale(1.05) rotate(1deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+
+    .sticky-note.pop-in {
+      animation: notePopIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* ============================================
+       DELETE ANIMATION
+       ============================================ */
+    @keyframes notePopOut {
+      0% {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0.4) rotate(12deg);
+      }
+    }
+
+    .sticky-note.pop-out {
+      animation: notePopOut 0.3s ease forwards;
+    }
+
+    /* ============================================
+       EMPTY STATE
+       ============================================ */
+    .empty-state {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: rgba(255, 255, 255, 0.2);
+      pointer-events: none;
+    }
+
+    .empty-state .empty-icon {
+      font-size: 4rem;
+      margin-bottom: 16px;
+    }
+
+    .empty-state h2 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: rgba(255, 255, 255, 0.25);
+    }
+
+    .empty-state p {
+      font-size: 0.95rem;
+      color: rgba(255, 255, 255, 0.15);
+    }
+
+    /* ============================================
+       PIN DECORATION
+       ============================================ */
+    .pin {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #ff6b6b, #c0392b);
+      box-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.3),
+        inset 0 1px 2px rgba(255, 255, 255, 0.4);
+      z-index: 2;
+    }
+
+    /* ============================================
+       SCROLLBAR (for textareas)
+       ============================================ */
+    .sticky-note textarea::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .sticky-note textarea::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .sticky-note textarea::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.12);
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========== HEADER ========== -->
+  <div class="header">
+    <h1>
+      <span class="icon">📝</span> Sticky Notes
+    </h1>
+    <p>Click the + button to add a note — drag to rearrange</p>
+  </div>
+
+  <!-- ========== NOTE COUNT ========== -->
+  <div class="note-count" id="noteCount">0 notes</div>
+
+  <!-- ========== BOARD ========== -->
+  <div class="board" id="board">
+    <!-- Empty state shown when no notes exist -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">📌</div>
+      <h2>No notes yet</h2>
+      <p>Click the + button to create your first sticky note</p>
+    </div>
+  </div>
+
+  <!-- ========== ACTION BUTTONS ========== -->
+  <button class="clear-btn" id="clearBtn" title="Delete all notes">🗑 Clear All</button>
+  <button class="add-btn" id="addBtn" title="Add a new note">+</button>
+
+  <script>
+    // ============================================
+    // CONFIGURATION
+    // ============================================
+
+    // Array of pleasant sticky note colors
+    const NOTE_COLORS = [
+      { bg: '#FFF9C4', name: 'Yellow' },      // Soft Yellow
+      { bg: '#F8BBD0', name: 'Pink' },         // Soft Pink
+      { bg: '#C8E6C9', name: 'Green' },        // Soft Green
+      { bg: '#BBDEFB', name: 'Blue' },         // Soft Blue
+      { bg: '#E1BEE7', name: 'Purple' },       // Soft Purple
+      { bg: '#FFE0B2', name: 'Orange' },       // Soft Orange
+      { bg: '#B2EBF2', name: 'Cyan' },         // Soft Cyan
+      { bg: '#F0F4C3', name: 'Lime' },         // Soft Lime
+      { bg: '#FFCDD2', name: 'Red' },          // Soft Red
+      { bg: '#D1C4E9', name: 'Deep Purple' },  // Soft Deep Purple
+    ];
+
+    const STORAGE_KEY = 'stickyNotesApp_v1';
+
+    // ============================================
+    // DOM REFERENCES
+    // ============================================
+    const board      = document.getElementById('board');
+    const addBtn     = document.getElementById('addBtn');
+    const clearBtn   = document.getElementById('clearBtn');
+    const noteCount  = document.getElementById('noteCount');
+    const emptyState = document.getElementById('emptyState');
+
+    // ============================================
+    // STATE
+    // ============================================
+    let notes    = [];   // Array of note data objects
+    let topZ     = 10;   // Tracks the highest z-index
+
+    // ============================================
+    // LOCAL STORAGE HELPERS
+    // ============================================
+
+    /** Load notes from LocalStorage */
+    function loadNotes() {
+      try {
+        const data = localStorage.getItem(STORAGE_KEY);
+        return data ? JSON.parse(data) : [];
+      } catch (e) {
+        console.warn('Failed to load notes:', e);
+        return [];
+      }
+    }
+
+    /** Save notes array to LocalStorage */
+    function saveNotes() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+      } catch (e) {
+        console.warn('Failed to save notes:', e);
+      }
+    }
+
+    // ============================================
+    // UTILITY FUNCTIONS
+    // ============================================
+
+    /** Generate a unique ID */
+    function generateId() {
+      return 'note_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9);
+    }
+
+    /** Pick a random color from the palette */
+    function randomColor() {
+      return NOTE_COLORS[Math.floor(Math.random() * NOTE_COLORS.length)];
+    }
+
+    /** Format a timestamp to a readable string */
+    function formatDate(timestamp) {
+      const d = new Date(timestamp);
+      const options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+      return d.toLocaleDateString('en-US', options);
+    }
+
+    /** Update the note count badge and empty state visibility */
+    function updateUI() {
+      const count = notes.length;
+      noteCount.textContent = count + (count === 1 ? ' note' : ' notes');
+      emptyState.style.display = count === 0 ? 'block' : 'none';
+    }
+
+    /** Get a good random position for a new note */
+    function getRandomPosition() {
+      const boardRect = board.getBoundingClientRect();
+      const maxX = Math.max(100, boardRect.width - 300);
+      const maxY = Math.max(100, boardRect.height - 260);
+      const x = 40 + Math.random() * (maxX - 40);
+      const y = 20 + Math.random() * (maxY - 20);
+      return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    // ============================================
+    // NOTE CREATION
+    // ============================================
+
+    /**
+     * Create a note data object
+     * @param {Object} [overrides] - Optional values to override defaults
+     * @returns {Object} Note data
+     */
+    function createNoteData(overrides = {}) {
+      const color = randomColor();
+      const pos = getRandomPosition();
+      return {
+        id:        overrides.id        || generateId(),
+        text:      overrides.text      || '',
+        x:         overrides.x         ?? pos.x,
+        y:         overrides.y         ?? pos.y,
+        color:     overrides.color     || color.bg,
+        colorName: overrides.colorName || color.name,
+        created:   overrides.created   || Date.now(),
+        zIndex:    overrides.zIndex    || ++topZ,
+      };
+    }
+
+    /**
+     * Render a note DOM element from its data
+     * @param {Object} noteData
+     * @param {boolean} animate - Whether to play the pop-in animation
+     * @returns {HTMLElement}
+     */
+    function renderNote(noteData, animate = false) {
+      // --- Container ---
+      const el = document.createElement('div');
+      el.className = 'sticky-note' + (animate ? ' pop-in' : '');
+      el.dataset.id = noteData.id;
+      el.style.left = noteData.x + 'px';
+      el.style.top = noteData.y + 'px';
+      el.style.backgroundColor = noteData.color;
+      el.style.zIndex = noteData.zIndex;
+
+      // --- Pin decoration ---
+      const pin = document.createElement('div');
+      pin.className = 'pin';
+      el.appendChild(pin);
+
+      // --- Header ---
+      const header = document.createElement('div');
+      header.className = 'note-header';
+
+      const dragHint = document.createElement('span');
+      dragHint.className = 'drag-hint';
+      dragHint.textContent = '⋮⋮';
+      header.appendChild(dragHint);
+
+      const actions = document.createElement('div');
+      actions.className = 'note-actions';
+
+      // Color cycle button
+      const colorBtn = document.createElement('button');
+      colorBtn.title = 'Change color';
+      colorBtn.textContent = '🎨';
+      colorBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        cycleColor(noteData.id);
+      });
+      actions.appendChild(colorBtn);
+
+      // Delete button
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'delete-btn';
+      deleteBtn.title = 'Delete note';
+      deleteBtn.textContent = '✕';
+      deleteBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        deleteNote(noteData.id);
+      });
+      actions.appendChild(deleteBtn);
+
+      header.appendChild(actions);
+      el.appendChild(header);
+
+      // --- Textarea ---
+      const textarea = document.createElement('textarea');
+      textarea.placeholder = 'Type your note here…';
+      textarea.value = noteData.text;
+      textarea.addEventListener('input', function () {
+        const note = notes.find(n => n.id === noteData.id);
+        if (note) {
+          note.text = textarea.value;
+          saveNotes();
+        }
+      });
+      // Prevent drag when interacting with textarea
+      textarea.addEventListener('mousedown', function (e) {
+        e.stopPropagation();
+      });
+      el.appendChild(textarea);
+
+      // --- Footer ---
+      const footer = document.createElement('div');
+      footer.className = 'note-footer';
+      footer.textContent = formatDate(noteData.created);
+      el.appendChild(footer);
+
+      // --- Dragging logic ---
+      setupDrag(el, noteData);
+
+      // Bring to front on click
+      el.addEventListener('mousedown', function () {
+        bringToFront(noteData.id);
+      });
+
+      board.appendChild(el);
+      return el;
+    }
+
+    // ============================================
+    // DRAG AND DROP
+    // ============================================
+
+    /**
+     * Set up mouse-based dragging for a sticky note element
+     * @param {HTMLElement} el - The note DOM element
+     * @param {Object} noteData - The note data object
+     */
+    function setupDrag(el, noteData) {
+      let isDragging = false;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      el.addEventListener('mousedown', function (e) {
+        // Only drag from the header or note body (not textarea)
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON') return;
+
+        isDragging = true;
+        el.classList.add('dragging');
+
+        const rect = el.getBoundingClientRect();
+        const boardRect = board.getBoundingClientRect();
+        offsetX = e.clientX - rect.left;
+        offsetY = e.clientY - rect.top;
+
+        // Bring to front
+        bringToFront(noteData.id);
+
+        function onMouseMove(e) {
+          if (!isDragging) return;
+
+          const boardRect = board.getBoundingClientRect();
+          let newX = e.clientX - boardRect.left - offsetX;
+          let newY = e.clientY - boardRect.top - offsetY;
+
+          // Clamp within board boundaries
+          newX = Math.max(0, Math.min(newX, boardRect.width - el.offsetWidth));
+          newY = Math.max(0, Math.min(newY, boardRect.height - el.offsetHeight));
+
+          el.style.left = newX + 'px';
+          el.style.top = newY + 'px';
+
+          // Update data
+          noteData.x = Math.round(newX);
+          noteData.y = Math.round(newY);
+        }
+
+        function onMouseUp() {
+          if (!isDragging) return;
+          isDragging = false;
+          el.classList.remove('dragging');
+          saveNotes();
+
+          document.removeEventListener('mousemove', onMouseMove);
+          document.removeEventListener('mouseup', onMouseUp);
+        }
+
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+      });
+    }
+
+    // ============================================
+    // NOTE ACTIONS
+    // ============================================
+
+    /** Add a brand-new note */
+    function addNote() {
+      const data = createNoteData();
+      notes.push(data);
+      renderNote(data, true);
+      saveNotes();
+      updateUI();
+    }
+
+    /** Delete a note by ID with animation */
+    function deleteNote(id) {
+      const el = board.querySelector(`.sticky-note[data-id="${id}"]`);
+      if (el) {
+        el.classList.add('pop-out');
+        el.addEventListener('animationend', function () {
+          el.remove();
+        });
+      }
+      notes = notes.filter(n => n.id !== id);
+      saveNotes();
+      updateUI();
+    }
+
+    /** Cycle to next color for a note */
+    function cycleColor(id) {
+      const note = notes.find(n => n.id === id);
+      if (!note) return;
+
+      const currentIndex = NOTE_COLORS.findIndex(c => c.bg === note.color);
+      const nextIndex = (currentIndex + 1) % NOTE_COLORS.length;
+      const nextColor = NOTE_COLORS[nextIndex];
+
+      note.color = nextColor.bg;
+      note.colorName = nextColor.name;
+      saveNotes();
+
+      const el = board.querySelector(`.sticky-note[data-id="${id}"]`);
+      if (el) {
+        el.style.backgroundColor = nextColor.bg;
+      }
+    }
+
+    /** Bring a note to the top of the z-index stack */
+    function bringToFront(id) {
+      topZ++;
+      const note = notes.find(n => n.id === id);
+      if (note) {
+        note.zIndex = topZ;
+      }
+      const el = board.querySelector(`.sticky-note[data-id="${id}"]`);
+      if (el) {
+        el.style.zIndex = topZ;
+      }
+    }
+
+    /** Clear all notes */
+    function clearAllNotes() {
+      if (notes.length === 0) return;
+      if (!confirm('Are you sure you want to delete all notes? This cannot be undone.')) return;
+
+      const allEls = board.querySelectorAll('.sticky-note');
+      allEls.forEach(el => {
+        el.classList.add('pop-out');
+      });
+
+      setTimeout(function () {
+        allEls.forEach(el => el.remove());
+      }, 350);
+
+      notes = [];
+      saveNotes();
+      updateUI();
+    }
+
+    // ============================================
+    // INITIALIZATION
+    // ============================================
+
+    function init() {
+      // Load saved notes from LocalStorage
+      notes = loadNotes();
+
+      // Track highest z-index
+      notes.forEach(n => {
+        if (n.zIndex > topZ) topZ = n.zIndex;
+      });
+
+      // Render all saved notes
+      notes.forEach(n => renderNote(n, false));
+
+      // Update counter and empty state
+      updateUI();
+    }
+
+    // ============================================
+    // EVENT LISTENERS
+    // ============================================
+
+    addBtn.addEventListener('click', addNote);
+    clearBtn.addEventListener('click', clearAllNotes);
+
+    // Keyboard shortcut: N to add note
+    document.addEventListener('keydown', function (e) {
+      // Only trigger if not typing in a textarea or input
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+      if (e.key === 'n' || e.key === 'N') {
+        addNote();
+      }
+    });
+
+    // ============================================
+    // START THE APP
+    // ============================================
+    init();
+  </script>
+
+</body>
+</html>
